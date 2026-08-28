@@ -1,0 +1,1976 @@
+<template>
+  <div class="ime-root">
+    <!-- 顶栏：切 / 中 / 日 / 英 / 完成 -->
+    <div class="ime-bar">
+      <div class="head-btn" onclick="togglePanel">
+        <text class="head-btn-text">切</text>
+      </div>
+      <div class="mode-btn mode-btn-cn {{lang == 'cn' ? 'mode-btn-on' : ''}}" onclick="setLang('cn')">
+        <text class="mode-text {{lang == 'cn' ? 'mode-text-on' : ''}}">中</text>
+      </div>
+      <div class="mode-btn mode-btn-jp {{lang == 'jp' ? 'mode-btn-on' : ''}}" onclick="setLang('jp')">
+        <text class="mode-text {{lang == 'jp' ? 'mode-text-on' : ''}}">日</text>
+      </div>
+      <div class="mode-btn mode-btn-en {{lang == 'en' ? 'mode-btn-on' : ''}}" onclick="setLang('en')">
+        <text class="mode-text {{lang == 'en' ? 'mode-text-on' : ''}}">英</text>
+      </div>
+      <div class="done-btn" onclick="doneIme">
+        <text class="done-text">完成</text>
+      </div>
+    </div>
+
+    <!-- ============ 26 键视图 ============ -->
+    <div class="k26-view" if="{{k26Mode}}">
+      <div class="k26-text-box">
+        <text class="k26-text-content">{{text}}</text>
+      </div>
+      <text class="k26-comp-line">{{compText}}</text>
+      <div class="k26-cand-area">
+        <div class="k26-cand-btn" for="{{cands}}" onclick="pick($idx)" onlongpress="onCandLongPress($idx)">
+          <text class="k26-cand-text {{$item.isWord ? 'k26-word-text' : ''}}">{{$item.label}}</text>
+        </div>
+        <div class="k26-expand-btn" onclick="toggleExpand">
+          <text class="k26-expand-text">▼</text>
+        </div>
+      </div>
+      <div class="k26-keyboard">
+        <scroll scroll-x="true" bounces="false" class="k26-key-scroll">
+          <div class="k26-key-content">
+            <div class="k26-key {{pressedKey == $item.k ? 'btn-pressed' : ''}}"
+                 for="{{k26R1}}"
+                 style="left: {{$item.x}}px; top: {{$item.y}}px;"
+                 ontouchstart="k26PS1($idx)" ontouchend="onPressEnd"
+                 onclick="pressK26R1($idx)">
+              <text static class="k26-key-text">{{$item.k}}</text>
+            </div>
+            <div class="k26-key {{pressedKey == $item.k ? 'btn-pressed' : ''}}"
+                 for="{{k26R2}}"
+                 style="left: {{$item.x}}px; top: {{$item.y}}px;"
+                 ontouchstart="k26PS2($idx)" ontouchend="onPressEnd"
+                 onclick="pressK26R2($idx)">
+              <text static class="k26-key-text">{{$item.k}}</text>
+            </div>
+            <div class="k26-key {{pressedKey == $item.k ? 'btn-pressed' : ''}}"
+                 for="{{k26R3}}"
+                 style="left: {{$item.x}}px; top: {{$item.y}}px;"
+                 ontouchstart="k26PS3($idx)" ontouchend="onPressEnd"
+                 onclick="pressK26R3($idx)">
+              <text static class="k26-key-text">{{$item.k}}</text>
+            </div>
+          </div>
+        </scroll>
+        <div class="k26-key k26-key-sym {{pressedKey == 'kfm' ? 'btn-pressed' : ''}}"
+             ontouchstart="onPressStart('kfm')" ontouchend="onPressEnd"
+             onclick="toggleSym" style="left: 0px; bottom: 6px;">
+          <text static class="k26-key-func-text">符</text>
+        </div>
+        <div class="k26-key k26-key-space {{pressedKey == 'ksp' ? 'btn-pressed' : ''}}"
+             ontouchstart="onPressStart('ksp')" ontouchend="onPressEnd"
+             onclick="pressK26Space" style="left: 64px; bottom: 6px;">
+          <text static class="k26-key-text">空格</text>
+        </div>
+        <div class="k26-key k26-key-sym {{pressedKey == 'kdl' ? 'btn-pressed' : ''}}"
+             ontouchstart="onPressStart('kdl')" ontouchend="onPressEnd"
+             onclick="pressK26Del" style="left: 268px; bottom: 6px;">
+          <text static class="k26-key-del-text">退</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 九键视图 ============ -->
+    <div class="nk-view" if="{{nineMode}}">
+      <div class="nk-text-box">
+        <text class="nk-text-content">{{text}}</text>
+      </div>
+      <text class="nk-comp-line">{{compText}}</text>
+      <div class="nk-cand-area">
+        <div class="nk-cand-btn" for="{{cands}}" onclick="pick($idx)" onlongpress="onCandLongPress($idx)">
+          <text class="nk-cand-text {{$item.isWord ? 'nk-word-text' : ''}}">{{$item.label}}</text>
+        </div>
+        <div class="nk-expand-btn" onclick="toggleExpand">
+          <text class="nk-expand-text">▼</text>
+        </div>
+      </div>
+      <div class="nk-syl-panel">
+        <text class="nk-syl-head">音节</text>
+        <scroll scroll-y="true" bounces="true" class="nk-syl-scroll">
+          <div class="nk-syl-list">
+            <div class="nk-syl-item {{$item.active ? 'nk-syl-item-on' : ''}}" for="{{exps}}" onclick="pickExp($idx)">
+              <text class="nk-syl-text {{$item.active ? 'nk-syl-text-on' : ''}}">{{$item.label}}</text>
+            </div>
+          </div>
+        </scroll>
+      </div>
+      <div class="nk-keypad">
+        <div class="nk-key {{$item.f ? 'nk-key-func' : ''}} {{pressedKey == $item.k ? 'btn-pressed' : ''}}"
+             for="{{keyData}}"
+             ontouchstart="pressStartAt($idx)" ontouchend="onPressEnd"
+             onclick="pressKeyAt($idx)">
+          <text static class="nk-key-digit {{$item.dc}}">{{$item.d}}</text>
+          <text static class="nk-key-letters">{{$item.s}}</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 展开面板（两种模式共用） ============ -->
+    <div class="exp-panel" if="{{showExpand}}">
+      <div class="exp-head">
+        <text class="exp-title">全部候选</text>
+        <div class="exp-close" onclick="toggleExpand">
+          <text class="exp-close-text">收起</text>
+        </div>
+      </div>
+      <scroll scroll-y="true" bounces="true" class="exp-scroll">
+        <div class="exp-body">
+          <div class="exp-word" for="{{wordList}}" onclick="pickWord($idx)">
+            <text class="exp-word-text">{{$item.label}}</text>
+          </div>
+          <div class="exp-char-grid">
+            <div class="exp-char" for="{{charList}}" onclick="pickChar($idx)">
+              <text class="exp-char-text">{{$item.label}}</text>
+            </div>
+          </div>
+        </div>
+      </scroll>
+    </div>
+
+    <!-- ============ 全屏符号选择（共用） ============ -->
+    <div class="sym-overlay" if="{{showSym}}">
+      <div class="sym-head">
+        <text class="sym-title">符号</text>
+        <div class="sym-close" onclick="closeSym">
+          <text class="sym-close-text">关闭</text>
+        </div>
+      </div>
+      <scroll scroll-y="true" bounces="true" class="sym-scroll">
+        <div class="sym-grid">
+          <div class="sym-btn" for="{{symbols}}" onclick="pickSym($idx)">
+            <text class="sym-text">{{$item}}</text>
+          </div>
+        </div>
+      </scroll>
+    </div>
+
+    <!-- ============ 长按候选：清空输入权重确认 ============ -->
+    <div class="clear-overlay" if="{{showClear}}">
+      <div class="clear-box">
+        <text class="clear-title">清空输入权重？</text>
+        <text class="clear-desc">候选词将恢复默认排序</text>
+        <div class="clear-row">
+          <div class="clear-btn" onclick="cancelClear">
+            <text class="clear-btn-text">取消</text>
+          </div>
+          <div class="clear-btn clear-btn-ok" onclick="confirmClear">
+            <text class="clear-btn-text clear-btn-ok-text">确认</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 关于（模块内嵌，无路由） ============ -->
+    <div class="ab-view" if="{{showAbout}}">
+      <div class="ab-bar">
+        <div class="ab-close" onclick="closeAbout">
+          <text class="ab-close-text">关闭</text>
+        </div>
+        <text class="ab-title">关于</text>
+      </div>
+      <div class="ab-card ab-card-1">
+        <text class="ab-card-title">模块信息</text>
+        <text class="ab-card-line">名称：适用于小米手环的快应用输入法组件</text>
+        <text class="ab-card-line">版本：1.0.0</text>
+        <text class="ab-card-line ab-ok">GitHub仓库名称：</text>
+      </div>
+      <div class="ab-card ab-card-2">
+        <text class="ab-card-title">组件详情</text>
+        <text class="ab-card-line">26 键输入（中/日/英）</text>
+        <text class="ab-card-line">九键输入（中/日）</text>
+        <text class="ab-card-line ab-ok">手写输入（因手环性能综合考虑已删去）</text>
+      </div>
+      <div class="ab-card ab-card-3">
+        <text class="ab-card-title">开发信息</text>
+        <text class="ab-card-line">开发人员：pyc &amp; ta 的 DeepSeek Harness</text>
+        <text class="ab-card-line ab-ok">使用Vela_input_method（NEORUAA）部分内容</text>
+        <text class="ab-card-line ab-ok">已在GitHub开源（MIT License）</text>
+      </div>
+      <text class="ab-foot">{{"看不见我喵o((>ω< ))o"}}</text>
+    </div>
+
+    <!-- ============ 设置（模块内嵌，无路由） ============ -->
+    <div class="ns-view" if="{{showSet}}">
+      <div class="ns-bar">
+        <div class="ns-close" onclick="closeSet">
+          <text class="ns-close-text">关闭</text>
+        </div>
+        <text class="ns-title">设置</text>
+      </div>
+      <div class="ns-card ns-card-1">
+        <text class="ns-card-name">候选数量</text>
+        <text class="ns-card-desc">候选栏最多候选词个数（重新进入生效）</text>
+        <div class="ns-seg-row">
+          <div class="ns-seg-btn {{$item.sel ? 'ns-seg-on' : ''}}" for="{{segs}}" onclick="pickSeg($idx)">
+            <text class="ns-seg-text {{$item.sel ? 'ns-seg-text-on' : ''}}">{{$item.v}}</text>
+          </div>
+        </div>
+      </div>
+      <div class="ns-card ns-card-2">
+        <text class="ns-card-name">按键振动</text>
+        <text class="ns-card-desc">开启后按下按键有短振动反馈</text>
+        <div class="ns-vib-row">
+          <text class="ns-vib-label">振动开关</text>
+          <div class="ns-vib-btn {{vibrate ? 'ns-vib-on' : ''}}" onclick="toggleVibrate">
+            <text class="ns-vib-text {{vibrate ? 'ns-vib-text-on' : ''}}">{{vibrate ? '开' : '关'}}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 切换面板 ============ -->
+    <div class="switch-panel" if="{{showPanel}}">
+      <text class="switch-title">输入方式</text>
+      <div class="switch-grid">
+        <div class="switch-btn {{k26Mode ? 'switch-btn-cur' : ''}}" onclick="switchMode('k26')">
+          <text class="switch-text {{k26Mode ? 'switch-text-cur' : ''}}">26键{{k26Mode ? ' ✓' : ''}}</text>
+        </div>
+        <div class="switch-btn {{nineMode ? 'switch-btn-cur' : ''}}" onclick="switchMode('nine')">
+          <text class="switch-text {{nineMode ? 'switch-text-cur' : ''}}">九键{{nineMode ? ' ✓' : ''}}</text>
+        </div>
+        <div class="switch-btn" onclick="goSettings">
+          <text class="switch-text">设置</text>
+        </div>
+        <div class="switch-btn" onclick="goAbout">
+          <text class="switch-text">关于</text>
+        </div>
+        <div class="switch-btn switch-btn-del" onclick="clearAll">
+          <text class="switch-text switch-text-del">清空</text>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+  import router from '@system.router'
+  import vibrator from '@system.vibrator'
+  // 重型引擎从 global 取用（app.ux 已挂载），避免构建时把词典链内联进组件
+  const SimpleInputMethod = global.$ime.SimpleInputMethod
+  const expandDigits = global.$ime.expandDigits
+  const firstSyllable = global.$ime.firstSyllable
+  const firstSyllableDigits = global.$ime.firstSyllableDigits
+  const expandKana = global.$ime.expandKana
+  const kanaDisplay = global.$ime.kanaDisplay
+  const segmentKana = global.$ime.segmentKana
+  const ROMAJI_KANA = global.$ime.ROMAJI_KANA
+  const loadNineSettings = global.$ime.loadNineSettings
+  const getCandMaxSync = global.$ime.getCandMaxSync
+  const getVibrateSync = global.$ime.getVibrateSync
+  const saveNineSettings = global.$ime.saveNineSettings
+  const loadNineMemory = global.$ime.loadNineMemory
+  const boost = global.$ime.boost
+  const sortByMemory = global.$ime.sortByMemory
+  const flushNineMemory = global.$ime.flushNineMemory
+  const clearNineMemory = global.$ime.clearNineMemory
+  const SYMBOLS = global.$ime.SYMBOLS
+
+  export default {
+    data: {
+      // 共享
+      text: '',
+      k26Mode: true,
+      nineMode: false,
+      lang: 'cn',
+      showPanel: false,
+      pressedKey: '',
+      // 输入缓冲与候选（两种模式共用：九键存数字，26 键存字母）
+      digits: '',
+      compText: '拼音 · 字母键输入',
+      cands: [],
+      exps: [],
+      activeExp: 0,
+      wordList: [],
+      charList: [],
+      showExpand: false,
+      showSym: false,
+      showClear: false,
+      longPressGuard: false,
+      showAbout: false,
+      showSet: false,
+      segs: [],
+      vibrate: true,
+      ready: false,
+      dictLoading: false,
+      symbols: SYMBOLS,
+      // 九键键盘数据
+      keyData: [
+        { k: '1', d: '，', s: '1', f: false, dc: '' },
+        { k: '2', d: '2', s: 'ABC', f: false, dc: '' },
+        { k: '3', d: '3', s: 'DEF', f: false, dc: '' },
+        { k: '4', d: '4', s: 'GHI', f: false, dc: '' },
+        { k: '5', d: '5', s: 'JKL', f: false, dc: '' },
+        { k: '6', d: '6', s: 'MNO', f: false, dc: '' },
+        { k: '7', d: '7', s: 'PQRS', f: false, dc: '' },
+        { k: '8', d: '8', s: 'TUV', f: false, dc: '' },
+        { k: '9', d: '9', s: 'WXYZ', f: false, dc: '' },
+        { k: 'f', d: '符', s: '符号', f: true, dc: 'nk-key-digit-func' },
+        { k: '0', d: '0', s: '空格', f: true, dc: '' },
+        { k: 'd', d: '删', s: '退格', f: true, dc: 'nk-key-digit-del' }
+      ],
+      // 26 键三行字母表（第一行 qwertyuiop，循环渲染）
+      k26Rows: ['qwertyuiop[]{}\\|', 'asdfghjkl;:‘’“”', 'zxcvbnm,.<>/?'],
+      k26R1: [],
+      k26R2: [],
+      k26R3: []
+    },
+    onInit() {
+      this.buildK26Keys()
+      loadNineSettings(() => {})
+      loadNineMemory()
+    },
+    onDestroy() {
+      flushNineMemory()
+      SimpleInputMethod.releaseDict()
+      try {
+        global.runGC()
+      } catch (e) {
+        console.log('runGC error: ' + e)
+      }
+    },
+    buildK26Keys() {
+      const pitch = 52
+      const offs = [0, 26, 78]
+      const ys = [0, 58, 116]
+      this.k26R1 = this.buildK26Row(this.k26Rows[0], offs[0], ys[0], pitch)
+      this.k26R2 = this.buildK26Row(this.k26Rows[1], offs[1], ys[1], pitch)
+      this.k26R3 = this.buildK26Row(this.k26Rows[2], offs[2], ys[2], pitch)
+    },
+    buildK26Row(str, offX, y, pitch) {
+      const keys = []
+      for (let i = 0; i < str.length; i++) {
+        keys.push({ k: str[i], x: offX + i * pitch, y: y })
+      }
+      return keys
+    },
+
+    /* ---------- 组件对外接口 ---------- */
+    vib() {
+      if (!getVibrateSync()) {
+        return
+      }
+      try {
+        vibrator.vibrate({ mode: 'short' })
+      } catch (e) {
+        console.log('vibrate error: ' + e)
+      }
+    },
+    doneIme() {
+      this.showPanel = false
+      this.$emit('done', { text: this.text })
+    },
+    emitText() {
+      this.$emit('textchange', { text: this.text })
+    },
+
+    /* ---------- 词库惰性加载 ---------- */
+    ensureDict() {
+      if (this.ready || this.dictLoading) {
+        return
+      }
+      this.dictLoading = true
+      setTimeout(() => {
+        try {
+          SimpleInputMethod.initDict()
+          SimpleInputMethod.trimDictForPinyin()
+        } catch (e) {
+          console.log('initDict error: ' + e)
+        }
+        this.ready = true
+        this.dictLoading = false
+        this.refreshCandidates()
+      }, 80)
+    },
+
+    /* ---------- 切换面板 ---------- */
+    togglePanel() {
+      this.showPanel = !this.showPanel
+      this.showExpand = false
+      this.showSym = false
+    },
+    closePanel() {
+      this.showPanel = false
+    },
+    switchMode(m) {
+      this.showPanel = false
+      if (m === 'nine') {
+        this.nineMode = true
+        this.k26Mode = false
+        this.ensureDict()
+        this.refreshCandidates()
+      } else {
+        this.k26Mode = true
+        this.nineMode = false
+        if (this.lang !== 'en') {
+          this.ensureDict()
+        }
+        this.refreshCandidates()
+      }
+    },
+    setLang(m) {
+      if (m === 'en') {
+        if (this.lang === 'en') {
+          return
+        }
+        this.lang = 'en'
+        this.k26Mode = true
+        this.nineMode = false
+        this.digits = ''
+        this.refreshCandidates()
+      } else {
+        if (this.lang === m) {
+          return
+        }
+        this.lang = m
+        this.digits = ''
+        this.ensureDict()
+        this.refreshCandidates()
+      }
+    },
+
+
+
+    //设置页面操作函数
+    goSettings() {
+      // 设置为模块内嵌视图
+      this.showPanel = false
+      this.buildSegs()
+      this.showSet = true
+    },
+    closeSet() {
+      this.showSet = false
+    },
+    // 设置：候选数量分段选择（选中态驱动动画，数组整体替换刷新）
+    buildSegs() {
+      this.vibrate = getVibrateSync()
+      const cur = getCandMaxSync()
+      const list = []
+      for (let v = 2; v <= 5; v++) {
+        list.push({ v: v, sel: v === cur })
+      }
+      this.segs = list
+    },
+    pickSeg(idx) {
+      const it = this.segs[idx]
+      if (!it || it.sel) {
+        return
+      }
+      saveNineSettings({ candMax: it.v, vibrate: this.vibrate })
+      this.buildSegs()
+    },
+    toggleVibrate() {
+      this.vibrate = !this.vibrate
+      saveNineSettings({ candMax: getCandMaxSync(), vibrate: this.vibrate })
+    },
+
+
+
+    //关于界面操作函数
+    goAbout() {
+      // 关于为模块内嵌视图
+      this.showPanel = false
+      this.showAbout = true
+    },
+    closeAbout() {
+      this.showAbout = false
+    },
+
+
+    //使用该函数以清除输入的数据
+    clearAll() {
+      this.text = ''
+      this.emitText()
+      this.digits = ''
+      this.cands = []
+      this.wordList = []
+      this.charList = []
+      this.exps = []
+      this.compText = this.hintText()
+      this.showExpand = false
+      this.showSym = false
+      this.showPanel = false
+    },
+
+
+    //输入法输入方式提示标语
+    hintText() {
+      if (this.lang === 'jp') {
+        return this.nineMode ? '罗马音 · 数字键输入' : '罗马音 · 字母键输入'
+      }
+      if (this.lang === 'en') {
+        return '英文 · 字母键直接输入'
+      }
+      return this.nineMode ? '拼音 · 数字键输入' : '拼音 · 字母键输入'
+    },
+
+    /* ---------- 26 键输入 ---------- */
+    pressK26R1(idx) { this.pressK26Key(this.k26R1[idx]) },
+    pressK26R2(idx) { this.pressK26Key(this.k26R2[idx]) },
+    pressK26R3(idx) { this.pressK26Key(this.k26R3[idx]) },
+    k26PS1(idx) {
+      const it = this.k26R1[idx]
+      if (it) {
+        this.onPressStart(it.k)
+      }
+    },
+    k26PS2(idx) {
+      const it = this.k26R2[idx]
+      if (it) {
+        this.onPressStart(it.k)
+      }
+    },
+    k26PS3(idx) {
+      const it = this.k26R3[idx]
+      if (it) {
+        this.onPressStart(it.k)
+      }
+    },
+    pressK26Key(it) {
+      if (!it) {
+        return
+      }
+      this.vib()
+      if (this.lang === 'en') {
+        this.text += it.k
+        this.emitText()
+        return
+      }
+      if (!this.ready) {
+        this.ensureDict()
+        return
+      }
+      this.digits += it.k
+      this.refreshCandidates()
+    },
+    pressK26Space() {
+      this.vib()
+      if (this.lang !== 'en' && this.digits) {
+        this.digits = ''
+        this.refreshCandidates()
+      }
+      this.text += ' '
+      this.emitText()
+    },
+    pressK26Del() {
+      this.vib()
+      if (this.lang !== 'en' && this.digits) {
+        this.digits = this.digits.slice(0, -1)
+        this.refreshCandidates()
+      } else {
+        this.text = this.text.slice(0, -1)
+        this.emitText()
+      }
+    },
+
+    /* ---------- 九键输入 ---------- */
+    pressKeyAt(idx) {
+      const it = this.keyData[idx]
+      if (!it) {
+        return
+      }
+      if (it.k === 'f') {
+        this.toggleSym()
+      } else {
+        this.pressKey(it.k === 'd' ? 'del' : it.k)
+      }
+    },
+    pressStartAt(idx) {
+      const it = this.keyData[idx]
+      if (it) {
+        this.onPressStart(it.k)
+      }
+    },
+    pressKey(k) {
+      this.showExpand = false
+      this.showSym = false
+      this.showPanel = false
+      this.vib()
+      if (k >= '2' && k <= '9') {
+        if (!this.ready) {
+          this.ensureDict()
+          return
+        }
+        this.digits += k
+      } else if (k === '0') {
+        this.text += ' '
+        this.emitText()
+      } else if (k === '1') {
+        this.text += '，'
+        this.emitText()
+      } else if (k === 'del') {
+        if (this.digits) {
+          this.digits = this.digits.slice(0, -1)
+        } else {
+          this.text = this.text.slice(0, -1)
+          this.emitText()
+        }
+      }
+      if (this.ready) {
+        this.refreshCandidates()
+      }
+    },
+
+    /* ---------- 候选与符号 ---------- */
+    toggleSym() {
+      this.showSym = !this.showSym
+      this.showExpand = false
+    },
+    closeSym() {
+      this.showSym = false
+    },
+    pickSym(idx) {
+      this.text += this.symbols[idx]
+      this.emitText()
+      this.showSym = false
+    },
+    pickExp(idx) {
+      if (!this.exps[idx]) {
+        return
+      }
+      this.activeExp = idx
+      this.refreshCandidates()
+    },
+    toggleExpand() {
+      if (!this.digits) {
+        return
+      }
+      this.showExpand = !this.showExpand
+    },
+    refreshCandidates() {
+      if (!this.ready) {
+        return
+      }
+      if (this.lang === 'en') {
+        this.exps = []
+        this.cands = []
+        this.wordList = []
+        this.charList = []
+        this.compText = this.hintText()
+        this.showExpand = false
+        return
+      }
+      if (this.nineMode) {
+        this.refreshNine()
+      } else {
+        this.refreshK26()
+      }
+    },
+    refreshK26() {
+      const d = this.digits
+      if (!d) {
+        this.exps = []
+        this.cands = []
+        this.wordList = []
+        this.charList = []
+        this.compText = this.hintText()
+        this.showExpand = false
+        return
+      }
+      if (this.lang === 'jp') {
+        // 日语汉字候选（dic_jp，前缀兜底）+ 逐音节假名
+        const r = SimpleInputMethod.getHanzi(d, 'jp')
+        const kanjiRaw = (r && r.chars) ? r.chars : []
+        const kanji = sortByMemory(kanjiRaw)
+        const jpMatched = (r && r.matched && r.matched.length > 0) ? r.matched.length : d.length
+        const segs = segmentKana(d)
+        const kanaItems = []
+        let acc = 0
+        for (let i = 0; i < segs.length; i++) {
+          acc += segs[i].length
+          const pair = ROMAJI_KANA[segs[i]]
+          if (pair) {
+            for (let j = 0; j < pair.length; j++) {
+              kanaItems.push({ label: pair[j], consume: acc })
+            }
+          }
+        }
+        this.compText = kanaDisplay(d)
+        const cands = []
+        for (let i = 0; i < kanji.length && cands.length < 2; i++) {
+          if (kanji[i]) {
+            cands.push({ label: kanji[i], isWord: true, consume: jpMatched })
+          }
+        }
+        const cap = Math.min(getCandMaxSync(), 5)
+        for (let i = 0; i < kanaItems.length && cands.length < cap; i++) {
+          cands.push({ label: kanaItems[i].label, isWord: false, consume: kanaItems[i].consume })
+        }
+        this.cands = cands
+        const wordList = []
+        for (let i = 0; i < kanji.length; i++) {
+          if (kanji[i]) {
+            wordList.push({ label: kanji[i], consume: jpMatched })
+          }
+        }
+        this.wordList = wordList
+        this.charList = kanaItems.slice()
+        this.exps = []
+        return
+      }
+      // 中文拼音直接输入
+      const r = SimpleInputMethod.getHanzi(d)
+      const rawWords = (r.multi && r.multi.words) || []
+      const wordsByMem = sortByMemory(rawWords)
+      const words = []
+      for (let i = 0; i < wordsByMem.length && words.length < 2; i++) {
+        const w = wordsByMem[i]
+        if (w && w.length <= 2 && words.indexOf(w) === -1) {
+          words.push(w)
+        }
+      }
+      const syl = firstSyllable(d)
+      const charsRaw = SimpleInputMethod.getSingleHanzi(syl).split('')
+      const chars = sortByMemory(charsRaw)
+      const firstConsume = firstSyllableDigits(d)
+      this.compText = SimpleInputMethod.getSegmentedDisplay(d)
+      const cands = []
+      for (let i = 0; i < words.length; i++) {
+        cands.push({ label: words[i], isWord: true, consume: d.length })
+      }
+      const cap = Math.min(getCandMaxSync(), 5)
+      for (let i = 0; i < chars.length && cands.length < cap; i++) {
+        if (chars[i]) {
+          cands.push({ label: chars[i], isWord: false, consume: firstConsume })
+        }
+      }
+      this.cands = cands
+      const wordList = []
+      for (let i = 0; i < wordsByMem.length; i++) {
+        const w = wordsByMem[i]
+        if (w && wordList.indexOf(w) === -1) {
+          wordList.push({ label: w, consume: d.length })
+        }
+      }
+      this.wordList = wordList
+      const charList = []
+      for (let i = 0; i < chars.length; i++) {
+        if (chars[i]) {
+          charList.push({ label: chars[i], consume: firstConsume })
+        }
+      }
+      this.charList = charList
+      this.exps = []
+    },
+    refreshNine() {
+      const d = this.digits
+      if (!d) {
+        this.exps = []
+        this.cands = []
+        this.wordList = []
+        this.charList = []
+        this.compText = this.hintText()
+        this.showExpand = false
+        return
+      }
+      if (this.lang === 'jp') {
+        const raw = expandKana(d)
+        if (raw.length === 0) {
+          this.exps = []
+          this.cands = []
+          this.wordList = []
+          this.charList = []
+          this.compText = d
+          this.showExpand = false
+          return
+        }
+        if (this.activeExp >= raw.length) {
+          this.activeExp = 0
+        }
+        const exps = []
+        for (let i = 0; i < raw.length; i++) {
+          exps.push({ s: raw[i], label: kanaDisplay(raw[i]), active: i === this.activeExp })
+        }
+        this.exps = exps
+        const top = raw[this.activeExp]
+        this.compText = exps[this.activeExp].label
+        // 日语汉字候选（dic_jp，前缀兜底）+ 逐音节假名
+        const r = SimpleInputMethod.getHanzi(top, 'jp')
+        const kanjiRaw = (r && r.chars) ? r.chars : []
+        const kanji = sortByMemory(kanjiRaw)
+        const jpMatched = (r && r.matched && r.matched.length > 0) ? r.matched.length : d.length
+        const segs = segmentKana(top)
+        const kanaItems = []
+        let acc = 0
+        for (let i = 0; i < segs.length; i++) {
+          acc += segs[i].length
+          const pair = ROMAJI_KANA[segs[i]]
+          if (pair) {
+            for (let j = 0; j < pair.length; j++) {
+              kanaItems.push({ label: pair[j], consume: acc })
+            }
+          }
+        }
+        const cands = []
+        for (let i = 0; i < kanji.length && cands.length < 2; i++) {
+          if (kanji[i]) {
+            cands.push({ label: kanji[i], isWord: true, consume: jpMatched })
+          }
+        }
+        const cap = Math.min(getCandMaxSync(), 5)
+        for (let i = 0; i < kanaItems.length && cands.length < cap; i++) {
+          cands.push({ label: kanaItems[i].label, isWord: false, consume: kanaItems[i].consume })
+        }
+        this.cands = cands
+        const wordList = []
+        for (let i = 0; i < kanji.length; i++) {
+          if (kanji[i]) {
+            wordList.push({ label: kanji[i], consume: jpMatched })
+          }
+        }
+        this.wordList = wordList
+        this.charList = kanaItems.slice()
+        return
+      }
+      const raw = expandDigits(d)
+      if (raw.length === 0) {
+        this.exps = []
+        this.cands = []
+        this.wordList = []
+        this.charList = []
+        this.compText = d
+        this.showExpand = false
+        return
+      }
+      if (this.activeExp >= raw.length) {
+        this.activeExp = 0
+      }
+      const exps = []
+      for (let i = 0; i < raw.length; i++) {
+        exps.push({
+          s: raw[i],
+          label: SimpleInputMethod.getSegmentedDisplay(raw[i]),
+          active: i === this.activeExp
+        })
+      }
+      this.exps = exps
+      const top = raw[this.activeExp]
+      this.compText = exps[this.activeExp].label
+      const r = SimpleInputMethod.getHanzi(top)
+      const rawWords = (r.multi && r.multi.words) || []
+      const wordsByMem = sortByMemory(rawWords)
+      const words = []
+      for (let i = 0; i < wordsByMem.length && words.length < 2; i++) {
+        const w = wordsByMem[i]
+        if (w && w.length <= 2 && words.indexOf(w) === -1) {
+          words.push(w)
+        }
+      }
+      const syl = firstSyllable(top)
+      const charsRaw = SimpleInputMethod.getSingleHanzi(syl).split('')
+      const chars = sortByMemory(charsRaw)
+      const firstConsume = firstSyllableDigits(top)
+      const cands = []
+      for (let i = 0; i < words.length; i++) {
+        cands.push({ label: words[i], isWord: true, consume: d.length })
+      }
+      const cap = Math.min(getCandMaxSync(), 5)
+      for (let i = 0; i < chars.length && cands.length < cap; i++) {
+        if (chars[i]) {
+          cands.push({ label: chars[i], isWord: false, consume: firstConsume })
+        }
+      }
+      this.cands = cands
+      const wordList = []
+      for (let i = 0; i < wordsByMem.length; i++) {
+        const w = wordsByMem[i]
+        if (w && wordList.indexOf(w) === -1) {
+          wordList.push({ label: w, consume: d.length })
+        }
+      }
+      this.wordList = wordList
+      const charList = []
+      for (let i = 0; i < chars.length; i++) {
+        if (chars[i]) {
+          charList.push({ label: chars[i], consume: firstConsume })
+        }
+      }
+      this.charList = charList
+    },
+    /* ---------- 长按候选：清空输入权重 ---------- */
+    onCandLongPress(idx) {
+      if (!this.cands[idx]) {
+        return
+      }
+      this.longPressGuard = true
+      this.showClear = true
+    },
+    cancelClear() {
+      this.showClear = false
+      this.longPressGuard = false
+    },
+    confirmClear() {
+      clearNineMemory()
+      this.showClear = false
+      this.longPressGuard = false
+      this.refreshCandidates()
+    },
+    pick(idx) {
+      if (this.longPressGuard) {
+        this.longPressGuard = false
+        return
+      }
+      const c = this.cands[idx]
+      if (!c) {
+        return
+      }
+      this.text += c.label
+      boost(c.label)
+      this.emitText()
+      this.digits = this.digits.substr(c.consume)
+      this.refreshCandidates()
+    },
+    pickWord(idx) {
+      const w = this.wordList[idx]
+      if (!w) {
+        return
+      }
+      this.text += w.label
+      boost(w.label)
+      this.emitText()
+      this.digits = this.digits.substr(w.consume)
+      this.showExpand = false
+      this.refreshCandidates()
+    },
+    pickChar(idx) {
+      const c = this.charList[idx]
+      if (!c) {
+        return
+      }
+      this.text += c.label
+      boost(c.label)
+      this.emitText()
+      this.digits = this.digits.substr(c.consume)
+      this.showExpand = false
+      this.refreshCandidates()
+    },
+    onPressStart(key) {
+      this.pressedKey = key
+    },
+    onPressEnd() {
+      this.pressedKey = ''
+    }
+  }
+</script>
+
+<style>
+  .ime-root {
+    width: 336px;
+    height: 480px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #0b0b0f;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .ime-bar {
+    width: 336px;
+    height: 60px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #0b0b0f;
+  }
+
+  .head-btn {
+    width: 88px;
+    height: 48px;
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    border-radius: 14px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .head-btn-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .mode-btn {
+    width: 40px;
+    height: 36px;
+    position: absolute;
+    top: 8px;
+    border-radius: 12px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mode-btn-cn {
+    left: 96px;
+  }
+
+  .mode-btn-jp {
+    left: 140px;
+  }
+
+  .mode-btn-en {
+    left: 184px;
+  }
+
+  .mode-text {
+    font-size: 17px;
+    font-weight: bold;
+    color: #8a8a93;
+  }
+
+  .mode-btn-on {
+    background-color: #1f3a44;
+  }
+
+  .mode-text-on {
+    color: #00d0ff;
+  }
+
+  .done-btn {
+    width: 76px;
+    height: 48px;
+    position: absolute;
+    left: 234px;
+    top: 6px;
+    border-radius: 14px;
+    background-color: #14331f;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .done-text {
+    font-size: 18px;
+    font-weight: bold;
+    color: #00e07a;
+  }
+
+  /* ---------- 26 键视图 ---------- */
+  .k26-view {
+    width: 336px;
+    height: 420px;
+    position: absolute;
+    left: 0;
+    top: 60px;
+  }
+
+  .k26-text-box {
+    width: 320px;
+    height: 46px;
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    border-radius: 16px;
+    background-color: #14141a;
+    align-items: center;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .k26-text-content {
+    font-size: 22px;
+    color: #00e07a;
+  }
+
+  .k26-comp-line {
+    width: 320px;
+    height: 26px;
+    position: absolute;
+    left: 8px;
+    top: 56px;
+    font-size: 22px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .k26-cand-area {
+    width: 320px;
+    height: 56px;
+    position: absolute;
+    left: 8px;
+    top: 86px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .k26-cand-btn {
+    width: 48px;
+    height: 52px;
+    border-radius: 14px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+    margin-left: 3px;
+    margin-right: 3px;
+  }
+
+  .k26-cand-text {
+    font-size: 24px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .k26-word-text {
+    font-size: 20px;
+    color: #00e07a;
+  }
+
+  .k26-expand-btn {
+    width: 36px;
+    height: 52px;
+    border-radius: 14px;
+    background-color: #202028;
+    align-items: center;
+    justify-content: center;
+    margin-left: 3px;
+  }
+
+  .k26-expand-text {
+    font-size: 18px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .k26-keyboard {
+    width: 320px;
+    height: 264px;
+    position: absolute;
+    left: 8px;
+    bottom: 5px;
+  }
+
+  .k26-key-scroll {
+    width: 320px;
+    height: 200px;
+    flex-direction: row;
+  }
+
+  .k26-key-content {
+    width: 520px;
+    height: 180px;
+  }
+
+  .k26-key {
+    width: 48px;
+    height: 52px;
+    position: absolute;
+    border-radius: 10px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition-property: opacity;
+    transition-duration: 120ms;
+  }
+
+  .k26-key-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .k26-key-sym {
+    width: 60px;
+  }
+
+  .k26-key-space {
+    width: 200px;
+  }
+
+  .k26-key-func-text {
+    font-size: 16px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .k26-key-del-text {
+    font-size: 16px;
+    font-weight: bold;
+    color: #ff8877;
+  }
+
+  /* ---------- 九键视图 ---------- */
+  .nk-view {
+    width: 336px;
+    height: 420px;
+    position: absolute;
+    left: 0;
+    top: 60px;
+  }
+
+  .nk-text-box {
+    width: 320px;
+    height: 46px;
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    border-radius: 16px;
+    background-color: #14141a;
+    align-items: center;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .nk-text-content {
+    font-size: 22px;
+    color: #00e07a;
+  }
+
+  .nk-comp-line {
+    width: 320px;
+    height: 26px;
+    position: absolute;
+    left: 8px;
+    top: 56px;
+    font-size: 22px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .nk-cand-area {
+    width: 320px;
+    height: 56px;
+    position: absolute;
+    left: 8px;
+    top: 86px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nk-cand-btn {
+    width: 48px;
+    height: 52px;
+    border-radius: 14px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+    margin-left: 3px;
+    margin-right: 3px;
+  }
+
+  .nk-cand-text {
+    font-size: 24px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .nk-word-text {
+    font-size: 20px;
+    color: #00e07a;
+  }
+
+  .nk-expand-btn {
+    width: 36px;
+    height: 52px;
+    border-radius: 14px;
+    background-color: #202028;
+    align-items: center;
+    justify-content: center;
+    margin-left: 3px;
+  }
+
+  .nk-expand-text {
+    font-size: 18px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .nk-syl-panel {
+    width: 88px;
+    height: 274px;
+    position: absolute;
+    left: 0;
+    top: 146px;
+    flex-direction: column;
+  }
+
+  .nk-syl-head {
+    width: 88px;
+    height: 18px;
+    font-size: 11px;
+    color: #8a8a93;
+    text-align: center;
+  }
+
+  .nk-syl-scroll {
+    width: 88px;
+    height: 256px;
+    flex-direction: column;
+  }
+
+  .nk-syl-list {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .nk-syl-item {
+    width: 84px;
+    height: 48px;
+    border-radius: 12px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 5px;
+  }
+
+  .nk-syl-item-on {
+    background-color: #1f3a44;
+  }
+
+  .nk-syl-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #c8c8d0;
+  }
+
+  .nk-syl-text-on {
+    color: #00d0ff;
+  }
+
+  .nk-keypad {
+    width: 244px;
+    height: 274px;
+    position: absolute;
+    left: 92px;
+    top: 146px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .nk-key {
+    width: 77px;
+    height: 62px;
+    border-radius: 16px;
+    background-color: #1a1a22;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-left: 2px;
+    margin-right: 2px;
+    margin-bottom: 8px;
+    opacity: 1;
+    transition-property: opacity;
+    transition-duration: 120ms;
+  }
+
+  .nk-key-digit {
+    font-size: 26px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .nk-key-letters {
+    margin-top: 2px;
+    font-size: 11px;
+    color: #6a6a75;
+  }
+
+  .nk-key-func {
+    background-color: #202028;
+  }
+
+  .nk-key-digit-func {
+    font-size: 22px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .nk-key-digit-del {
+    font-size: 22px;
+    font-weight: bold;
+    color: #ff8877;
+  }
+
+  /* ---------- 展开面板 ---------- */
+  .exp-panel {
+    width: 320px;
+    height: 274px;
+    position: absolute;
+    left: 8px;
+    top: 146px;
+    border-radius: 16px;
+    background-color: #0f0f14;
+    flex-direction: column;
+    animation-name: panelIn;
+    animation-duration: 150ms;
+    animation-timing-function: ease-out;
+  }
+
+  .exp-head {
+    width: 320px;
+    height: 40px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 16px;
+    padding-right: 12px;
+  }
+
+  .exp-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .exp-close {
+    width: 64px;
+    height: 32px;
+    border-radius: 10px;
+    background-color: #2a2a33;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .exp-close-text {
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .exp-scroll {
+    width: 320px;
+    height: 234px;
+    flex-direction: column;
+  }
+
+  .exp-body {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .exp-word {
+    width: 300px;
+    height: 48px;
+    border-radius: 12px;
+    background-color: #1a1a22;
+    align-items: center;
+    padding-left: 16px;
+    margin-bottom: 5px;
+  }
+
+  .exp-word-text {
+    font-size: 22px;
+    font-weight: bold;
+    color: #00e07a;
+  }
+
+  .exp-char-grid {
+    width: 300px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .exp-char {
+    width: 56px;
+    height: 52px;
+    border-radius: 12px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+    margin-left: 2px;
+    margin-right: 2px;
+    margin-top: 5px;
+  }
+
+  .exp-char-text {
+    font-size: 26px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  /* ---------- 符号选择 ---------- */
+  .sym-overlay {
+    width: 336px;
+    height: 480px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #0b0b0f;
+    flex-direction: column;
+    animation-name: overlayIn;
+    animation-duration: 160ms;
+    animation-timing-function: ease-out;
+  }
+
+  @keyframes overlayIn {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  .sym-head {
+    width: 336px;
+    height: 64px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 18px;
+    padding-right: 16px;
+  }
+
+  .sym-title {
+    font-size: 24px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .sym-close {
+    width: 72px;
+    height: 40px;
+    border-radius: 12px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sym-close-text {
+    font-size: 16px;
+    font-weight: bold;
+    color: #00d0ff;
+  }
+
+  .sym-scroll {
+    width: 336px;
+    height: 416px;
+    flex-direction: column;
+  }
+
+  .sym-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .sym-btn {
+    width: 56px;
+    height: 52px;
+    border-radius: 12px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+    margin-left: 2px;
+    margin-right: 2px;
+    margin-top: 5px;
+  }
+
+  .sym-text {
+    font-size: 24px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  /* ---------- 清空权重确认 ---------- */
+  .clear-overlay {
+    width: 336px;
+    height: 480px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #000000;
+    opacity: 0.72;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    animation-name: overlayIn;
+    animation-duration: 150ms;
+    animation-timing-function: ease-out;
+  }
+
+  .clear-box {
+    width: 280px;
+    height: 150px;
+    border-radius: 18px;
+    background-color: #1a1a22;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px;
+  }
+
+  .clear-title {
+    margin-top: 6px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .clear-desc {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #8a8a93;
+  }
+
+  .clear-row {
+    margin-top: 14px;
+    flex-direction: row;
+  }
+
+  .clear-btn {
+    width: 110px;
+    height: 40px;
+    border-radius: 12px;
+    background-color: #2a2a33;
+    align-items: center;
+    justify-content: center;
+    margin-left: 6px;
+    margin-right: 6px;
+  }
+
+  .clear-btn-ok {
+    background-color: #2a1a1a;
+  }
+
+  .clear-btn-text {
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .clear-btn-ok-text {
+    color: #ff8877;
+  }
+
+  /* ---------- 关于（内嵌视图） ---------- */
+  .ab-view {
+    width: 336px;
+    height: 480px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #0b0b0f;
+    z-index: 25;
+  }
+
+  .ab-bar {
+    width: 336px;
+    height: 60px;
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+
+  .ab-close {
+    width: 88px;
+    height: 48px;
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    border-radius: 14px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ab-close-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ff8877;
+  }
+
+  .ab-title {
+    width: 136px;
+    height: 30px;
+    position: absolute;
+    left: 100px;
+    top: 14px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+  }
+
+  .ab-card {
+    width: 320px;
+    position: absolute;
+    left: 8px;
+    background-color: #1a1a22;
+    border-radius: 18px;
+    flex-direction: column;
+    padding: 14px;
+  }
+
+  .ab-card-1 {
+    top: 76px;
+    height: 100px;
+  }
+
+  .ab-card-2 {
+    top: 188px;
+    height: 96px;
+  }
+
+  .ab-card-3 {
+    top: 296px;
+    height: 96px;
+  }
+
+  .ab-card-title {
+    font-size: 15px;
+    font-weight: bold;
+    color: #00d0ff;
+    margin-bottom: 4px;
+  }
+
+  .ab-card-line {
+    font-size: 13px;
+    line-height: 18px;
+    color: #c8c8d0;
+  }
+
+  .ab-ok {
+    color: #ffcc00;
+  }
+
+  .ab-foot {
+    width: 336px;
+    height: 20px;
+    position: absolute;
+    left: 0;
+    top: 396px;
+    font-size: 11px;
+    color: #55555f;
+    text-align: center;
+  }
+
+  /* ---------- 设置（内嵌视图） ---------- */
+  .ns-view {
+    width: 336px;
+    height: 480px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #0b0b0f;
+    z-index: 25;
+  }
+
+  .ns-bar {
+    width: 336px;
+    height: 60px;
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+
+  .ns-close {
+    width: 88px;
+    height: 48px;
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    border-radius: 14px;
+    background-color: #1a1a22;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ns-close-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ff8877;
+  }
+
+  .ns-title {
+    width: 136px;
+    height: 30px;
+    position: absolute;
+    left: 100px;
+    top: 14px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+  }
+
+  .ns-card {
+    width: 320px;
+    position: absolute;
+    left: 8px;
+    background-color: #1a1a22;
+    border-radius: 20px;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .ns-card-1 {
+    top: 80px;
+  }
+
+  .ns-card-2 {
+    top: 250px;
+  }
+
+  .ns-card-name {
+    font-size: 22px;
+    line-height: 26px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .ns-card-desc {
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 20px;
+    color: #8a8a93;
+  }
+
+  .ns-seg-row {
+    margin-top: 12px;
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .ns-seg-btn {
+    width: 44px;
+    height: 40px;
+    border-radius: 12px;
+    background-color: #2a2a33;
+    align-items: center;
+    justify-content: center;
+    margin-left: 2px;
+    margin-right: 2px;
+    opacity: 1;
+    transition-property: opacity;
+    transition-duration: 120ms;
+  }
+
+  .ns-seg-on {
+    background-color: #1f3a44;
+    animation-name: segPop;
+    animation-duration: 200ms;
+    animation-timing-function: ease-out;
+  }
+
+  @keyframes segPop {
+    0% { opacity: 0.4; }
+    100% { opacity: 1; }
+  }
+
+  .ns-seg-text {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .ns-seg-text-on {
+    color: #00d0ff;
+  }
+
+  .ns-vib-row {
+    margin-top: 12px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ns-vib-label {
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .ns-vib-btn {
+    width: 64px;
+    height: 32px;
+    border-radius: 12px;
+    background-color: #2a2a33;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ns-vib-on {
+    background-color: #1f3a44;
+  }
+
+  .ns-vib-text {
+    font-size: 15px;
+    font-weight: bold;
+    color: #8a8a93;
+  }
+
+  .ns-vib-text-on {
+    color: #00d0ff;
+  }
+
+  /* ---------- 切换面板 ---------- */
+  .switch-panel {
+    width: 304px;
+    height: 190px;
+    position: absolute;
+    left: 8px;
+    top: 64px;
+    border-radius: 18px;
+    background-color: #1a1a22;
+    flex-direction: column;
+    padding: 10px;
+    z-index: 20;
+    animation-name: panelIn;
+    animation-duration: 200ms;
+    animation-timing-function: ease-out;
+  }
+
+  @keyframes panelIn {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  .switch-title {
+    width: 284px;
+    height: 20px;
+    font-size: 12px;
+    color: #8a8a93;
+    margin-left: 4px;
+  }
+
+  .switch-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .switch-btn {
+    width: 138px;
+    height: 44px;
+    border-radius: 12px;
+    background-color: #2a2a33;
+    align-items: center;
+    justify-content: center;
+    margin-left: 2px;
+    margin-right: 2px;
+    margin-top: 4px;
+  }
+
+  .switch-btn-cur {
+    background-color: #1f3a44;
+  }
+
+  .switch-btn-del {
+    background-color: #2a1a1a;
+  }
+
+  .switch-text {
+    font-size: 16px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .switch-text-cur {
+    color: #00d0ff;
+  }
+
+  .switch-text-del {
+    color: #ff8877;
+  }
+
+  .btn-pressed {
+    opacity: 0.55;
+  }
+</style>
